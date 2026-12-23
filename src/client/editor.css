@@ -1,0 +1,301 @@
+.rules-editor {
+  display: grid;
+  gap: 20px;
+}
+
+.rules-editor .editor-heading {
+  gap: 16px;
+  margin: 0;
+}
+
+.rules-editor .editor-heading-actions,
+.rules-editor .editor-tools,
+.rules-editor .editor-add {
+  display: flex;
+  gap: 8px;
+}
+
+.rules-editor fieldset {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.rules-editor .editor-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.65fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.rules-editor .editor-sidebar,
+.rules-editor .editor-detail {
+  display: grid;
+  gap: 20px;
+  padding: clamp(16px, 2.4vw, 28px);
+}
+
+.rules-editor h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.rules-editor .editor-subheading {
+  min-height: 34px;
+  gap: 10px;
+}
+
+.rules-editor .editor-field {
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  min-inline-size: 0;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.rules-editor .editor-field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 11px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.rules-editor .editor-field input:disabled {
+  opacity: 0.7;
+}
+
+.rules-editor .editor-stage-list,
+.rules-editor .editor-levels {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rules-editor .editor-stage-button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-items: start;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  text-align: start;
+}
+
+.rules-editor .editor-stage-button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--lime), var(--line) 75%);
+  background: color-mix(in srgb, var(--lime) 10%, var(--panel));
+  color: var(--lime);
+}
+
+.rules-editor .editor-stage-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.rules-editor .editor-stage-number {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font-size: 12px;
+}
+
+.rules-editor .editor-note,
+.rules-editor .editor-lock-note {
+  margin: -10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rules-editor .editor-lock-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rules-editor .editor-stage-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 12px;
+}
+
+.rules-editor .editor-stage-fields > :first-child,
+.rules-editor .editor-toggle {
+  grid-column: 1 / -1;
+}
+
+.rules-editor .editor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.rules-editor .editor-toggle input {
+  accent-color: var(--lime);
+  inline-size: 17px;
+  block-size: 17px;
+}
+
+.rules-editor .editor-schedule {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.rules-editor .editor-level {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.9fr) minmax(0, 3fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.rules-editor .editor-interval-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rules-editor .editor-rest .editor-interval-name {
+  color: var(--lime);
+}
+
+.rules-editor .editor-blinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.rules-editor .editor-rest .editor-blinds > label {
+  grid-column: 3;
+}
+
+.rules-editor .editor-blinds .editor-field {
+  font-size: 12px;
+}
+
+.rules-editor .editor-blinds input {
+  padding-inline: 7px;
+}
+
+.rules-editor .editor-tools {
+  min-width: 104px;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.rules-editor .editor-tools .icon,
+.rules-editor .editor-subheading .icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.rules-editor .editor-level-lock {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: 104px;
+  height: 38px;
+}
+
+.rules-editor .editor-add {
+  margin-top: 14px;
+}
+
+.rules-editor .editor-error {
+  margin: 0;
+  border: 1px solid #88483c;
+  border-radius: 10px;
+  color: #ffd5cc;
+  background: #422923;
+  padding: 11px 14px;
+}
+
+.rules-editor .editor-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 850px) {
+  .rules-editor .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 540px) {
+  .rules-editor .editor-heading {
+    flex-wrap: wrap;
+  }
+
+  .rules-editor .editor-heading-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .rules-editor .editor-heading-actions button {
+    white-space: normal;
+  }
+
+  .rules-editor .editor-sidebar,
+  .rules-editor .editor-detail {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .rules-editor .editor-stage-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rules-editor .editor-stage-fields > .editor-field:last-child:nth-child(7) {
+    grid-column: 1 / -1;
+  }
+
+  .rules-editor .editor-level {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 8px;
+  }
+
+  .rules-editor .editor-blinds {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .rules-editor .editor-rest .editor-blinds > label {
+    grid-column: 1;
+  }
+
+  .rules-editor .editor-level-lock {
+    width: 34px;
+  }
+}

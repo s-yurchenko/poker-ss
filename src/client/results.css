@@ -1,0 +1,411 @@
+.payout-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 24px;
+}
+
+.payout-title,
+.payout-section,
+.payout-details {
+  min-width: 0;
+}
+
+.payout-title h1,
+.payout-title p,
+.payout-page h2,
+.payout-page h3 {
+  margin: 0;
+}
+
+.payout-title p {
+  margin-top: 6px;
+}
+
+.payout-context,
+.payout-winner p,
+.payout-metric span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.payout-context {
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+
+.payout-page button,
+.payout-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.payout-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.payout-panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.02rem;
+}
+
+.payout-title > .payout-text-button {
+  margin-bottom: 12px;
+}
+
+.payout-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.payout-page .payout-winner {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--lime) 11%, var(--panel)), var(--panel) 76%);
+  border-color: color-mix(in srgb, var(--lime) 28%, var(--line));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+
+.payout-winner p {
+  margin: 0 0 5px;
+}
+
+.payout-winner h2 {
+  font-size: clamp(1.05rem, 3vw, 1.45rem);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.payout-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 49px;
+  height: 49px;
+  color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 9%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--lime) 25%, var(--line));
+  border-radius: 12px;
+}
+
+.payout-page .payout-metric {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px;
+}
+
+.payout-metric strong {
+  font-size: clamp(1rem, 2.5vw, 1.5rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.payout-workspace,
+.payout-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.payout-page .payout-section,
+.payout-page .payout-details,
+.payout-page .payout-footer {
+  padding: 16px;
+}
+
+.payout-section > .muted,
+.payout-details > .muted {
+  margin: 14px 0 0;
+}
+
+.payout-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.payout-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.payout-list li > :first-child {
+  min-width: 0;
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+
+.payout-list small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.payout-list span,
+.payout-table-scroll td {
+  font-variant-numeric: tabular-nums;
+}
+
+.payout-award-controls,
+.payout-units,
+.payout-actions,
+.payout-adjustments {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.payout-units {
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+
+.payout-units button {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 0;
+  background: transparent;
+}
+
+.payout-units button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--lime) 12%, var(--panel));
+  color: var(--lime);
+}
+
+.payout-converted {
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.payout-input {
+  display: flex;
+  width: 108px;
+  max-width: 39%;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.payout-input input {
+  min-width: 0;
+  width: 100%;
+  text-align: right;
+}
+
+.payout-input span {
+  color: var(--muted);
+}
+
+.payout-page .payout-text-button {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  min-height: 32px;
+  color: var(--muted);
+}
+
+.payout-page .payout-text-button:hover {
+  color: var(--ink);
+}
+
+.payout-adjustments {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 13px;
+}
+
+.payout-table-scroll {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.payout-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.89rem;
+  white-space: nowrap;
+}
+
+.payout-table-scroll th,
+.payout-table-scroll td {
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.payout-table-scroll tr > :first-child {
+  text-align: left;
+}
+
+.payout-table-scroll tr > :nth-child(5) {
+  font-weight: 700;
+}
+
+.payout-table-scroll thead {
+  color: var(--muted);
+}
+
+.payout-table-scroll tfoot th,
+.payout-table-scroll tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.payout-details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 650;
+  list-style: none;
+}
+
+.payout-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.payout-details summary svg:last-child {
+  margin-inline-start: auto;
+}
+
+.payout-details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.payout-stages {
+  margin-top: 14px;
+}
+
+.payout-stages h3 {
+  font-size: 0.9rem;
+}
+
+.payout-footer,
+.payout-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.payout-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.payout-balanced,
+.payout-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+
+.payout-balanced,
+.payout-positive {
+  color: var(--lime);
+}
+
+.payout-error {
+  color: #ff9a93;
+}
+
+.payout-alert {
+  padding: 12px;
+  background: color-mix(in srgb, #f8b86b 8%, var(--panel));
+  border: 1px solid color-mix(in srgb, #f8b86b 23%, var(--line));
+  border-radius: 12px;
+}
+
+.payout-dialog {
+  width: min(440px, calc(100vw - 24px));
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  padding: 20px;
+}
+
+.payout-dialog::backdrop {
+  background: rgb(0 0 0 / 0.66);
+}
+
+.payout-dialog h2 {
+  margin: 0;
+}
+
+.payout-award-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 15px;
+}
+
+.payout-award-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.87rem;
+}
+
+.payout-award-form p,
+.payout-dialog > p {
+  margin: 6px 0;
+}
+
+.payout-dialog > .payout-actions {
+  margin-top: 15px;
+}
+
+@media (max-width: 780px) {
+  .payout-overview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .payout-winner {
+    grid-column: 1 / -1;
+  }
+
+  .payout-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .payout-page .payout-metric {
+    padding: 10px;
+  }
+
+  .payout-overview {
+    gap: 6px;
+  }
+
+  .payout-page .payout-section,
+  .payout-page .payout-footer {
+    padding: 12px;
+  }
+
+  .payout-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
