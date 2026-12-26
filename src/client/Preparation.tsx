@@ -4,6 +4,7 @@ import { Check, ChevronDown, History, Pencil, Play, Plus, Trash2, Trophy, Undo2,
 import { bank, place } from '../domain/game.ts'
 import type { Action, Game, Player, Send } from '../shared/types.ts'
 import { fmt, rub, uid } from './utils.ts'
+import { AwardPanel } from './Awards.tsx'
 import './preparation.css'
 
 type BonusFlush = () => Promise<boolean>
@@ -442,6 +443,14 @@ function StagePreparation({ game, send, onEdit, onDiscard, registerBonusFlush }:
           )}
         </section>
       </div>
+
+      {!draft && !!game.rules.awardTypes?.length && (
+        <AwardPanel
+          game={game}
+          busy={busy}
+          onSave={(awards) => run('stage.awards', { awards }, 'Награды не сохранены. Повторите действие.')}
+        />
+      )}
 
       {!draft && (
         <details className="panel prep-journal">

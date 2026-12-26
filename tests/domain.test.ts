@@ -356,6 +356,87 @@ test('сохраняет бонусы в подготовке следующег
   assert.equal(bank(game), 4_000)
 })
 
+test('счётчики наград за вечер переживают смену этапа, сверку и экспорт, но сбрасываются при повторе', () => {
+  const bounty = { id: 'bounty', name: 'Баунти', amount: 100 }
+  const config = { ...rules(), awardTypes: [bounty] }
+  const { game, send } = evening(config)
+  const first = { id: 'a', typeId: bounty.id, name: bounty.name, playerId: 'ivan', amount: 200, count: 2 }
+  assert.throws(() => send('stage.awards', { awards: [first] }), /недоступно/)
+  send('stage.start')
+  send('stage.finish')
+  send('stage.bonus', { bonus: { ivan: 500 } })
+  send('stage.awards', { awards: [first] })
+  assert.throws(() => send('rules.edit', { rules: rules() }), /награды/)
+  const changed = { ...config, awardTypes: [{ ...bounty, amount: 150 }] }
+  assert.throws(() => send('rules.edit', { rules: changed }), /награды/)
+  assert.equal(bank(game), 2_000)
+  send('stage.start')
+  assert.equal(game.rounds[1].actions[2].chips, 20_500)
+  eliminate(send, 'petr', 'ivan', 'dima')
+  send('stage.finish')
+  assert.deepEqual(game.prizes, { alex: 2_280, dima: 1_520 })
+  const extra = { id: 'combo', name: 'Комбинация', amount: 50 }
+  const awards = [
+    { ...first, count: 3, amount: 300 },
+    { ...first, id: 'b', playerId: 'alex', count: 1, amount: 100 },
+    { id: 'c', playerId: 'ivan', typeId: extra.id, name: extra.name, count: 2, amount: 100 },
+    { id: 'd', playerId: 'ivan', name: 'Баунти', amount: 100 },
+  ]
+  const prizes = autoPrizes({ ...game, awards })
+  assert.deepEqual(prizes, { alex: 2_040, dima: 1_360 })
+  send('settlement.edit', { awards, prizes, manual: false, newAwardType: extra })
+  send('game.complete')
+  const backup = {
+    format: 'poker-ss', formatVersion: 1,
+    templates: [{ id: 'template', rules: config }],
+    games: [{ game, initialRules: config }],
+  }
+  const restored = readBackup(backup)
+  const saved = restored.games[0].game
+  assert.deepEqual(saved.awards, awards)
+  assert.deepEqual(saved.rules.awardTypes, [bounty, extra])
+  assert.deepEqual(restored.templates[0].rules.awardTypes, [bounty])
+  assert.deepEqual(settlement(saved).rows.map((row) => row.payout), [2_140, 1_360, 500, 0])
+  assert.deepEqual(evening(saved.rules).game.awards, [])
+  game.awards[0].count = 2
+  assert.throws(() => readBackup(backup), /количество/)
+})
+
+test('проверяет цены, количество, получателей и уникальность начислений по счётчику', () => {
+  const type = { id: 'bounty', name: 'Баунти', amount: 100 }
+  for (const amount of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => validateRules({ ...rules(), awardTypes: [{ ...type, amount }] }), /цену/)
+  }
+  assert.throws(() => validateRules({ ...rules(), awardTypes: [{ ...type, name: ' ' }] }), /название/)
+  assert.throws(
+    () => validateRules({ ...rules(), awardTypes: [type, { ...type, id: 'two', name: ' баунти ' }] }),
+    /уникальными/,
+  )
+  const { game, send } = evening({ ...rules(), awardTypes: [type] })
+  send('stage.start')
+  send('stage.finish')
+  const award = { id: 'a', playerId: 'alex', name: type.name, typeId: type.id, count: 1, amount: 100 }
+  for (const patch of [
+    { count: 0, amount: 0 }, { count: -1 }, { count: 0.5, amount: 50 }, { amount: 200 },
+    { name: 'Другая' }, { typeId: 'unknown' }, { playerId: 'unknown' },
+  ]) {
+    assert.throws(() => send('stage.awards', { awards: [{ ...award, ...patch }] }), /награды/)
+  }
+  assert.throws(() => send('stage.awards', { awards: [award, { ...award, id: 'b' }] }), /дважды/)
+  assert.deepEqual(game.awards, [])
+  send('stage.awards', { awards: [award] })
+  send('stage.awards', { awards: [] })
+  send('rules.edit', { rules: rules() })
+  send('stage.start')
+  send('stage.finish')
+  assert.throws(() => send('settlement.edit', { awards: [award], prizes: {}, manual: false }), /награды/)
+  assert.throws(
+    () => send('settlement.edit', { awards: [award], newAwardType: type, prizes: { alex: -1 }, manual: true }),
+    /призов/,
+  )
+  assert.equal(game.rules.awardTypes, undefined)
+})
+
 test('сохраняет точные доли и запрещает закрытие округлённого расчёта при долях выше 100%', () => {
   const config = rules([stage('Финал', false)])
   config.stages[0].price = 1

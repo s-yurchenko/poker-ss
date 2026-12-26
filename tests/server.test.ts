@@ -81,6 +81,7 @@ const rules: Rules = {
   schemaVersion: 1,
   name: 'Пятница',
   shares: [100],
+  awardTypes: [{ id: 'bounty', name: 'Баунти', amount: 100 }],
   stages: [
     {
       id: stageId,
@@ -333,6 +334,7 @@ test(
     const remoteGame = (await phone.wait('snapshot', (snapshot) => snapshot.game?.phase === 'playing')).game
     assert.ok(remoteGame)
     assert.deepEqual(remoteGame.rules.shares, [])
+    assert.equal(remoteGame.rules.awardTypes, undefined)
     const duplicatePhone = new Peer(link.origin)
     await duplicatePhone.connect({ key: invitation })
     await duplicatePhone.wait('revoked')
@@ -345,6 +347,7 @@ test(
       'stage.start',
       'stage.finish',
       'stage.bonus',
+      'stage.awards',
       'rules.edit',
       'tv.show',
       'remote.invite',
@@ -448,6 +451,16 @@ test('saves next-stage bonuses without placing any buys before the next start', 
   assert.deepEqual(prepared.bonus, { alice: 5000 })
   assert.equal(bank(prepared), 1000)
   assert.equal(prepared.rounds.length, 1)
+  const awards = [{ id: 'a', playerId: 'bob', typeId: 'bounty', count: 2, name: 'Баунти', amount: 200 }]
+  organizer.send({
+    type: 'stage.awards',
+    commandId: 'save-awards',
+    gameId,
+    stageId,
+    expectedRevision: saved.revision,
+    payload: { awards },
+  })
+  await organizer.wait('applied', (reply) => reply.commandId === 'save-awards')
 
   lifecycle.stop()
   const restarted = await lifecycle.start()
@@ -456,6 +469,7 @@ test('saves next-stage bonuses without placing any buys before the next start', 
   const restored = (await newHost.wait('snapshot')).game
   assert.ok(restored)
   assert.deepEqual(restored.bonus, { alice: 5000 })
+  assert.deepEqual(restored.awards, awards)
   newHost.send({
     type: 'stage.start',
     commandId: 'start-second',
@@ -468,5 +482,6 @@ test('saves next-stage bonuses without placing any buys before the next start', 
   const playing = (await newHost.wait('snapshot', (snapshot) => snapshot.game?.revision === next.revision)).game
   assert.ok(playing)
   assert.equal(bank(playing), 2000)
+  assert.deepEqual(playing.awards, awards)
   assert.equal(playing.rounds[1].actions.find((action) => action.playerId === 'alice')?.chips, 25_000)
 })

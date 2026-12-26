@@ -1,19 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
-import {
-  ArrowLeft,
-  Check,
-  ChevronDown,
-  Medal,
-  Monitor,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Save,
-  Trash2,
-  Trophy,
-  X,
-} from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowLeft, Check, ChevronDown, Medal, Monitor, RotateCcw, Save, Trophy } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import {
   autoPrizes,
@@ -24,8 +10,9 @@ import {
   settlement,
   totalShares,
 } from '../domain/game.ts'
-import type { Award, Game, Send } from '../shared/types.ts'
-import { fmt, rub, uid } from './utils.ts'
+import type { Award, AwardType, Game, Send } from '../shared/types.ts'
+import { fmt, parseAmount, rub } from './utils.ts'
+import { AwardPanel } from './Awards.tsx'
 import { JournalButton } from './Play.tsx'
 import './results.css'
 
@@ -47,8 +34,6 @@ type Draft = {
   manual: boolean
   shares?: CashValues
 }
-
-type AwardEditor = { award: Award; removing: boolean }
 
 function valueOf(values: CashValues, id: string): number {
   return Object.hasOwn(values, id) ? values[id] : 0
@@ -82,59 +67,12 @@ function defaultShares(game: Game, recipients: string[]): CashValues {
   return Object.fromEntries(recipients.map((id, index) => [id, (weights[index] / total) * 100]))
 }
 
-function parseAmount(raw: string, unit: Unit): number | undefined {
-  const cleaned = raw.trim().replace(',', '.')
-  if (cleaned === '') return 0
-  if (!(unit === 'rubles' ? /^\d+$/ : /^(\d+([.]\d*)?|[.]\d+)$/).test(cleaned)) return
-  const value = Number(cleaned)
-  if (unit === 'rubles' ? Number.isSafeInteger(value) : Number.isFinite(value)) return value
-}
-
 const percentLabel = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8, useGrouping: false })
 const dateLabel = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short' })
 
 function elapsedTime(milliseconds: number): string {
   const minutes = Math.floor(Math.max(0, milliseconds) / 60_000)
   return minutes < 60 ? `${minutes} мин` : `${Math.floor(minutes / 60)} ч ${minutes % 60} мин`
-}
-
-function ReconciliationDialog({
-  title,
-  children,
-  onClose,
-}: {
-  title: string
-  children: ReactNode
-  onClose: () => void
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = ref.current
-    element?.showModal()
-    return () => {
-      if (element?.open) element.close()
-    }
-  }, [])
-
-  return (
-    <dialog
-      ref={ref}
-      className="payout-dialog"
-      aria-labelledby="payout-dialog-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <div className="payout-panel-heading">
-        <h2 id="payout-dialog-title">{title}</h2>
-        <button className="icon" aria-label="Закрыть" onClick={onClose}>
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  )
 }
 
 export function Results(props: Props) {
@@ -146,7 +84,6 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
   const [unit, setUnit] = useState<Unit>('rubles')
   const [raw, setRaw] = useState<{ id: string; value: string } | null>(null)
   const [inputError, setInputError] = useState('')
-  const [dialog, setDialog] = useState<AwardEditor | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const reduced = useReducedMotion()
@@ -172,21 +109,22 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
   const configuredShares = defaultShares(game, recipients)
   const shares = draft.shares ?? (draft.manual ? percentages(draft.prizes, totals.available) : configuredShares)
 
-  async function run(task: () => Promise<void>) {
-    if (pending.current) return
+  async function run(task: () => Promise<boolean>) {
+    if (pending.current) return false
     pending.current = true
     setBusy(true)
     try {
-      await task()
+      return await task()
     } finally {
       pending.current = false
       setBusy(false)
     }
   }
 
-  async function write(next: Draft): Promise<boolean> {
+  async function write(next: Draft, newAwardType?: AwardType): Promise<boolean> {
     const accepted = await send('settlement.edit', {
       awards: next.awards,
+      newAwardType,
       prizes: next.prizes,
       manual: next.manual,
       percentages: next.shares,
@@ -201,8 +139,8 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
 
   async function continueAfterDraft(type: 'game.complete' | 'tv.show') {
     await run(async () => {
-      if (local && !(await write(draft))) return
-      await send(type, type === 'tv.show' ? { id: game.id } : {})
+      if (local && !(await write(draft))) return false
+      return send(type, type === 'tv.show' ? { id: game.id } : {})
     })
   }
 
@@ -243,14 +181,7 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
     setLocal({ ...draft, base: game.revision, prizes, manual: false, shares: undefined })
   }
 
-  function editAward(award?: Award, removing = false) {
-    setDialog({
-      removing,
-      award: award ?? { id: uid(), playerId: game.players[0]?.id ?? '', name: '', amount: 0 },
-    })
-  }
-
-  async function commitAward(awards: Award[]) {
+  async function commitAward(awards: Award[], newAwardType?: AwardType) {
     const revised = { ...game, awards }
     const available = settlement({ ...revised, prizes: {} }).available
     let next = { ...draft, awards }
@@ -264,9 +195,7 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
         : autoPrizes(revised)
       next = { ...next, prizes, manual: useEnteredShares, shares: useEnteredShares ? shares : undefined }
     }
-    await run(async () => {
-      if (await write(next)) setDialog(null)
-    })
+    return run(() => write(next, newAwardType))
   }
 
   return (
@@ -349,53 +278,11 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
       )}
 
       <div className="payout-workspace">
-        <section className="panel payout-section">
-          <div className="payout-panel-heading">
-            <h2>
-              <Medal size={19} /> Денежные награды
-            </h2>
-            {!readOnly && (
-              <button disabled={busy || changedExternally || !!inputError} onClick={() => editAward()}>
-                <Plus size={16} /> Добавить
-              </button>
-            )}
-          </div>
-          {draft.awards.length ? (
-            <ul className="payout-list">
-              {draft.awards.map((award) => (
-                <li key={award.id}>
-                  <div>
-                    <strong>{award.name}</strong>
-                    <small>{game.players.find((player) => player.id === award.playerId)?.name}</small>
-                  </div>
-                  <span>{rub(award.amount)}</span>
-                  {!readOnly && (
-                    <div className="payout-award-controls">
-                      <button
-                        className="icon"
-                        aria-label={`Изменить награду «${award.name}»`}
-                        disabled={busy || changedExternally || !!inputError}
-                        onClick={() => editAward(award)}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        className="icon danger"
-                        aria-label={`Удалить награду «${award.name}»`}
-                        disabled={busy || changedExternally || !!inputError}
-                        onClick={() => editAward(award, true)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Наград пока нет</p>
-          )}
-        </section>
+        <AwardPanel
+          game={{ ...game, awards: draft.awards, manual: draft.manual }}
+          busy={busy || changedExternally || !!inputError}
+          onSave={readOnly ? undefined : commitAward}
+        />
 
         <section className="panel payout-section">
           <div className="payout-panel-heading">
@@ -476,11 +363,7 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
               {local && (
                 <button
                   disabled={busy || changedExternally || !!inputError}
-                  onClick={() =>
-                    void run(async () => {
-                      await write(draft)
-                    })
-                  }
+                  onClick={() => void run(() => write(draft))}
                 >
                   <Save size={16} /> Сохранить черновик
                 </button>
@@ -588,14 +471,7 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
         <div className="payout-actions">
           {!readOnly && <JournalButton game={game} send={send} />}
           {showing ? (
-            <button
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await send('tv.hide')
-                })
-              }
-            >
+            <button disabled={busy} onClick={() => void run(() => send('tv.hide'))}>
               <Monitor size={18} /> Скрыть с ТВ
             </button>
           ) : (
@@ -614,128 +490,6 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
           )}
         </div>
       </footer>
-
-      {dialog && (
-        <AwardDialog
-          dialog={dialog}
-          game={game}
-          draft={draft}
-          busy={busy || changedExternally}
-          onClose={() => {
-            if (!busy) setDialog(null)
-          }}
-          onCommit={commitAward}
-        />
-      )}
     </motion.section>
-  )
-}
-
-function AwardDialog({
-  dialog,
-  game,
-  draft,
-  busy,
-  onClose,
-  onCommit,
-}: {
-  dialog: AwardEditor
-  game: Game
-  draft: Draft
-  busy: boolean
-  onClose: () => void
-  onCommit: (awards: Award[]) => Promise<void>
-}) {
-  const [name, setName] = useState(dialog.award.name)
-  const [playerId, setPlayerId] = useState(dialog.award.playerId)
-  const [text, setText] = useState(dialog.award.amount ? String(dialog.award.amount) : '')
-  const [error, setError] = useState('')
-  const parsed = parseAmount(text, 'rubles')
-  const replacing = draft.awards.some((award) => award.id === dialog.award.id)
-  const updated = { id: dialog.award.id, name: name.trim(), playerId, amount: parsed ?? 0 }
-  const awards = dialog.removing
-    ? draft.awards.filter((award) => award.id !== updated.id)
-    : replacing
-      ? draft.awards.map((award) => (award.id === updated.id ? updated : award))
-      : [...draft.awards, updated]
-  const available = settlement(game).bank - awards.reduce((total, award) => total + award.amount, 0)
-  const valid = dialog.removing || (name.trim() !== '' && text.trim() !== '' && !!playerId && parsed !== undefined)
-  const amountChanged =
-    awards.reduce((total, award) => total + award.amount, 0) !==
-    draft.awards.reduce((total, award) => total + award.amount, 0)
-  const recalculating = amountChanged && draft.manual
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!busy && valid && Number.isSafeInteger(available) && available >= 0) {
-      setError('')
-      void onCommit(awards).catch(() => setError('Не удалось пересчитать призы. Проверьте доли и суммы.'))
-    }
-  }
-
-  return (
-    <ReconciliationDialog
-      title={dialog.removing ? 'Удалить награду?' : replacing ? 'Изменить награду' : 'Добавить награду'}
-      onClose={onClose}
-    >
-      <form className="payout-award-form" onSubmit={submit}>
-        {dialog.removing ? (
-          <p>
-            {dialog.award.name} · {rub(dialog.award.amount)}
-          </p>
-        ) : (
-          <>
-            <label>
-              Название{' '}
-              <input
-                autoFocus
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Баунти"
-              />
-            </label>
-            <label>
-              Игрок{' '}
-              <select value={playerId} onChange={(event) => setPlayerId(event.target.value)}>
-                {game.players.map((player) => (
-                  <option value={player.id} key={player.id}>
-                    {player.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Сумма, ₽{' '}
-              <input required inputMode="numeric" value={text} onChange={(event) => setText(event.target.value)} />
-            </label>
-          </>
-        )}
-        {valid && (
-          <p className={available < 0 ? 'payout-error' : 'muted'}>
-            {available < 0
-              ? `Награды превышают банк на ${rub(-available)}.`
-              : `На призы останется ${rub(available)}.`}
-          </p>
-        )}
-        {error && (
-          <p className="payout-error" role="alert">
-            {error}
-          </p>
-        )}
-        {recalculating && <p>Подтвердите перерасчёт призов с сохранением введённых долей.</p>}
-        <div className="payout-actions">
-          <button type="button" disabled={busy} onClick={onClose}>
-            Отмена
-          </button>
-          <button
-            className="primary"
-            disabled={!valid || busy || available < 0 || !Number.isSafeInteger(available)}
-          >
-            {recalculating ? 'Подтвердить перерасчёт' : dialog.removing ? 'Удалить награду' : 'Сохранить награду'}
-          </button>
-        </div>
-      </form>
-    </ReconciliationDialog>
   )
 }

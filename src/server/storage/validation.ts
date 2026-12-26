@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { fullyDistributed, percentagePrizes, prizeRecipients } from '../../domain/game.ts'
-import { validateRules } from '../../domain/validation.ts'
+import { validateAwards, validateRules } from '../../domain/validation.ts'
 import type { Game, Rules, Template } from '../../shared/types.ts'
 
 const name = z.string().refine((value) => value.trim().length > 0)
@@ -36,6 +36,7 @@ const rulesSchema = z.strictObject({
   name,
   shares: z.array(z.number().min(0).max(100)),
   stages: z.array(stageSchema).min(1),
+  awardTypes: z.array(z.strictObject({ id: key, name, amount: whole.positive() })).optional(),
 })
 
 const templateSchema = z.strictObject({ id: key, rules: rulesSchema })
@@ -77,7 +78,16 @@ const gameSchema = z.strictObject({
     .min(1),
   clock: clockPoint.extend({ previous: clockPoint.optional() }).nullable(),
   bonus: amounts,
-  awards: z.array(z.strictObject({ id: key, playerId: key, name, amount: whole })),
+  awards: z.array(
+    z.strictObject({
+      id: key,
+      playerId: key,
+      name,
+      amount: whole,
+      typeId: key.optional(),
+      count: whole.positive().optional(),
+    }),
+  ),
   prizes: amounts,
   percentages: z.record(key, z.number().min(0).max(100)).optional(),
   manual: z.boolean(),
@@ -108,9 +118,8 @@ function checkCompleted(game: z.infer<typeof gameSchema>): void {
     throw new Error('Некорректные отметки времени завершённой игры')
   }
   const players = new Set(game.players.map((player) => player.id))
-  if (players.size !== game.players.length || !unique(game.awards.map((award) => award.id))) {
-    throw new Error('В итогах повторяются участники или награды')
-  }
+  if (players.size !== game.players.length) throw new Error('В итогах повторяются участники')
+  validateAwards(game.awards, game.players, game.rules.awardTypes)
   const assertPlayers = (ids: Iterable<string>) => {
     for (const id of ids) {
       if (!players.has(id)) throw new Error('История содержит ссылку на неизвестного участника')
@@ -119,7 +128,6 @@ function checkCompleted(game: z.infer<typeof gameSchema>): void {
   assertPlayers(Object.keys(game.bonus))
   assertPlayers(Object.keys(game.prizes))
   assertPlayers(Object.keys(game.percentages ?? {}))
-  assertPlayers(game.awards.map((award) => award.playerId))
   if (
     game.rounds.length !== game.rules.stages.length ||
     game.rounds.some((round, index) => round.stageId !== game.rules.stages[index]?.id)

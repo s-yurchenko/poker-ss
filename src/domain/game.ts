@@ -19,6 +19,7 @@ import {
   playerAmounts,
   record,
   requireThat,
+  validateAwardTypes,
   validateAwards,
   validatePlayers,
   validateRules,
@@ -341,8 +342,9 @@ function editRules(game: Game, value: unknown): void {
   const original = game.rules
   requireThat(
     value.name === original.name && value.stages.length === original.stages.length,
-    'Во время игры можно менять параметры будущих этапов и призовые доли.',
+    'Во время игры можно менять будущие уровни и этапы, призовые доли и настройки наград.',
   )
+  validateAwards(game.awards, game.players, value.awardTypes)
   for (const [index, stage] of original.stages.entries()) {
     const revised = value.stages[index]
     requireThat(stage.id === revised.id, 'Порядок и идентификаторы этапов игры должны сохраняться.')
@@ -495,8 +497,14 @@ function checkedPercentages(game: Game, value: unknown): Record<string, number> 
 
 function editSettlement(game: Game, payload: Record<string, unknown>): void {
   inPhase(game, 'settlement')
-  const { awards, prizes, manual, percentages } = payload
-  validateAwards(awards, game.players)
+  const { awards, prizes, manual, percentages, newAwardType } = payload
+  let types = game.rules.awardTypes
+  if (newAwardType !== undefined) {
+    const extended = [...(types ?? []), newAwardType]
+    validateAwardTypes(extended)
+    types = extended
+  }
+  validateAwards(awards, game.players, types)
   const values = playerAmounts(prizes, game.players, 'Проверьте получателей и суммы призов в целых рублях.')
   requireThat(typeof manual === 'boolean', 'Укажите способ расчёта призов.')
   sum([...awards.map((award) => award.amount), ...Object.values(values)])
@@ -513,6 +521,7 @@ function editSettlement(game: Game, payload: Record<string, unknown>): void {
       'Выплаты не соответствуют указанным долям.',
     )
   }
+  if (newAwardType !== undefined) game.rules.awardTypes = structuredClone(types)
   game.awards = structuredClone(awards)
   game.prizes = values
   game.manual = manual
@@ -534,6 +543,15 @@ export function apply(game: Game, command: Command, now: number): void {
       inPhase(game, 'between_stages')
       game.bonus = stageBonus(game, command.payload.bonus)
       break
+    case 'stage.awards': {
+      inPhase(game, 'between_stages')
+      const { awards } = command.payload
+      validateAwards(awards, game.players, game.rules.awardTypes)
+      requireThat(awards.every((award) => award.typeId), 'Разовые награды доступны при подведении итогов.')
+      sum(awards.map((award) => award.amount))
+      game.awards = structuredClone(awards)
+      break
+    }
     case 'stage.start':
       startStage(game, command, now)
       break

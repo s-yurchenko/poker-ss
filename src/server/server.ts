@@ -72,7 +72,8 @@ export async function pokerServer(options: Options) {
         const stages = g.rules.stages.map((stage, i) =>
           i === g.rounds.length - 1 ? stage : { ...stage, levels: [] },
         )
-        base.game = { ...g, rules: { ...g.rules, stages, shares: [] }, awards: [], prizes: {} }
+        const rules = { ...g.rules, stages, shares: [], awardTypes: undefined }
+        base.game = { ...g, rules, awards: [], prizes: {} }
       }
       send(s, base)
     } else {

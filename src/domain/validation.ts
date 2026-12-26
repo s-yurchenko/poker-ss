@@ -1,4 +1,4 @@
-import type { Award, Player, Rules } from '../shared/types.ts'
+import type { Award, AwardType, Player, Rules } from '../shared/types.ts'
 
 export function requireThat(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -30,9 +30,31 @@ function fields(value: unknown, names: readonly string[]): value is Record<strin
   )
 }
 
+export function validateAwardTypes(types: unknown): asserts types is AwardType[] {
+  requireThat(Array.isArray(types), 'Проверьте список денежных наград.')
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  for (const type of types) {
+    requireThat(
+      fields(type, ['id', 'name', 'amount']) && identifier(type.id) && label(type.name),
+      'Укажите название денежной награды.',
+    )
+    requireThat(amount(type.amount) && type.amount > 0, 'Укажите цену награды в целых рублях больше нуля.')
+    const name = type.name.trim().toLowerCase()
+    requireThat(!ids.has(type.id) && !names.has(name), 'Названия и идентификаторы наград должны быть уникальными.')
+    ids.add(type.id)
+    names.add(name)
+  }
+}
+
 export function validateRules(rules: unknown): asserts rules is Rules {
+  const keys = ['schemaVersion', 'name', 'shares', 'stages']
+  if (record(rules) && Object.hasOwn(rules, 'awardTypes')) {
+    keys.push('awardTypes')
+    validateAwardTypes(rules.awardTypes)
+  }
   requireThat(
-    fields(rules, ['schemaVersion', 'name', 'shares', 'stages']) && rules.schemaVersion === 1 && label(rules.name),
+    fields(rules, keys) && rules.schemaVersion === 1 && label(rules.name),
     'Укажите название и версию правил игры.',
   )
   const { shares, stages } = rules
@@ -133,13 +155,21 @@ export function playerAmounts(value: unknown, players: Player[], message: string
   )
 }
 
-export function validateAwards(awards: unknown, players: Player[]): asserts awards is Award[] {
+export function validateAwards(
+  awards: unknown,
+  players: Player[],
+  types: AwardType[] = [],
+): asserts awards is Award[] {
   requireThat(Array.isArray(awards), 'Укажите список денежных наград.')
   const ids = new Set<string>()
+  const counted = new Set<string>()
   const playerIds = new Set(players.map((player) => player.id))
   for (const award of awards) {
+    const keys = ['id', 'playerId', 'name', 'amount']
+    const byCount = record(award) && Object.hasOwn(award, 'typeId')
+    if (byCount) keys.push('typeId', 'count')
     requireThat(
-      fields(award, ['id', 'playerId', 'name', 'amount']) &&
+      fields(award, keys) &&
         identifier(award.id) &&
         typeof award.playerId === 'string' &&
         playerIds.has(award.playerId) &&
@@ -149,5 +179,19 @@ export function validateAwards(awards: unknown, players: Player[]): asserts awar
     )
     requireThat(!ids.has(award.id), 'Идентификаторы наград должны быть уникальными.')
     ids.add(award.id)
+    if (byCount) {
+      const type = types.find((item) => item.id === award.typeId)
+      requireThat(
+        type &&
+          award.name === type.name &&
+          amount(award.count) &&
+          award.count > 0 &&
+          award.amount === type.amount * award.count,
+        'Проверьте вид награды, количество и сумму начисления.',
+      )
+      const pair = JSON.stringify([type.id, award.playerId])
+      requireThat(!counted.has(pair), 'Количество одной награды указано для игрока дважды.')
+      counted.add(pair)
+    }
   }
 }

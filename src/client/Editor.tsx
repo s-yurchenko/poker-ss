@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { validateRules } from '../domain/validation.ts'
-import type { Game, Level, Rules, Stage } from '../shared/types.ts'
+import type { AwardType, Game, Level, Rules, Stage } from '../shared/types.ts'
 import { uid } from './utils.ts'
 import './editor.css'
 
@@ -83,6 +83,12 @@ export function Editor({ initial, live, onSave, onCancel, label }: Props) {
       ? Math.max(live.clock.index, live.clock.previous?.index ?? 0) + 1
       : 0
   const playable = stage.levels.filter((level) => !level.rest)
+  const types = rules.awardTypes ?? []
+  const assigned = new Set(live?.awards.map((award) => award.typeId))
+
+  function updateAwardType(id: string, patch: Partial<AwardType>) {
+    setRules({ ...rules, awardTypes: types.map((type) => (type.id === id ? { ...type, ...patch } : type)) })
+  }
 
   function updateStage(patch: Partial<Stage>) {
     setRules((previous) => ({
@@ -141,6 +147,9 @@ export function Editor({ initial, live, onSave, onCancel, label }: Props) {
       ...rules,
       shares: shares.split('/').map((value) => (value.trim() ? Number(value.trim().replace(',', '.')) : NaN)),
     }
+    if (types.length) {
+      draft.awardTypes = types.map((type) => (assigned.has(type.id) ? type : { ...type, name: type.name.trim() }))
+    } else delete draft.awardTypes
     try {
       validateRules(draft)
       setSaving(true)
@@ -224,6 +233,54 @@ export function Editor({ initial, live, onSave, onCancel, label }: Props) {
           <p id="editor-shares-help" className="muted editor-note">
             По порядку мест, через косую черту. Например, 60 / 40. Сумма долей — 100%.
           </p>
+          <section className="editor-awards" aria-label="Денежные награды">
+            <div className="row between editor-subheading">
+              <h2>Денежные награды</h2>
+              <button
+                type="button"
+                className="icon"
+                aria-label="Добавить вид награды"
+                title="Добавить вид награды"
+                onClick={() => setRules({ ...rules, awardTypes: [...types, { id: uid(), name: '', amount: NaN }] })}
+              >
+                <Plus size={19} />
+              </button>
+            </div>
+            <p className="muted">Задайте цену за штуку. Количество можно отметить после любого этапа.</p>
+            {types.map((type) => (
+              <fieldset key={type.id} className="editor-award" disabled={assigned.has(type.id)}>
+                <label className="editor-field">
+                  <span>Название</span>
+                  <input
+                    placeholder="Баунти"
+                    value={type.name}
+                    onChange={(event) => updateAwardType(type.id, { name: event.currentTarget.value })}
+                  />
+                </label>
+                <NumberField
+                  label="Цена, ₽"
+                  value={type.amount}
+                  min={1}
+                  onChange={(amount) => updateAwardType(type.id, { amount })}
+                />
+                {assigned.has(type.id) ? (
+                  <span className="muted" title="Награда уже начислена">
+                    <LockKeyhole size={16} aria-label="Награда уже начислена" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="icon danger"
+                    aria-label={`Удалить вид награды «${type.name}»`}
+                    onClick={() => setRules({ ...rules, awardTypes: types.filter((item) => item.id !== type.id) })}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            {assigned.size > 0 && <p className="muted">Цена и название уже начисленных наград зафиксированы.</p>}
+          </section>
         </section>
         <section className="panel editor-detail" aria-label={`Настройки этапа ${index + 1}`}>
           <div className="row between editor-subheading">
