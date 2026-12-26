@@ -150,6 +150,37 @@ function control(peer: Peer, type: string, commandId: string, payload: Record<st
   return peer.wait('confirmed', (reply) => reply.commandId === commandId)
 }
 
+test('после перезапуска активная игра связана только со своей записью в «Моих играх»', async (t) => {
+  const lifecycle = launch(t)
+  const owner = new Peer((await lifecycle.start()).url)
+  await owner.connect({ role: 'host' })
+  for (const id of ['first', 'second']) await control(owner, 'template.save', id, { id, rules })
+  const create = { type: 'game.create', gameId, expectedRevision: 0, commandId: 'launch' }
+  const payload = { sourceId: 'second', players, rules }
+  owner.send({ ...create, payload: { ...payload, rules: { ...rules, name: 'Устаревшие правила' } } })
+  await owner.wait('rejected', (m) => m.commandId === 'launch')
+  owner.send({ ...create, payload })
+  await owner.wait('applied')
+  lifecycle.stop()
+  const host = new Peer((await lifecycle.start()).url)
+  await host.connect({ role: 'host' })
+  const { game } = await host.wait('snapshot')
+  assert.equal(game?.sourceId, 'second')
+  for (const type of ['template.delete', 'template.save']) {
+    host.send({ type, commandId: 'blocked', payload: { id: 'second', rules } })
+    await host.wait('rejected', (m) => m.commandId === 'blocked')
+  }
+  const updated = { ...rules, name: 'Суббота' }
+  host.send({
+    type: 'draft.edit', commandId: 'edit', gameId, expectedRevision: game?.revision,
+    payload: { rules: updated, players, bonus: {}, saveForFuture: true },
+  })
+  await host.wait('applied')
+  const saved = await host.wait('snapshot', (m) => m.game?.rules.name === updated.name)
+  assert.deepEqual(saved.templates?.find((item) => item.id === 'first')?.rules, rules)
+  assert.deepEqual(saved.templates?.find((item) => item.id === 'second')?.rules, updated)
+})
+
 test(
   'host ownership transfer and read-only TV, including TV results on request',
   { timeout: 15_000 },

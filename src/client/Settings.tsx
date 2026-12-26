@@ -271,7 +271,7 @@ export function SettingsPage({ state, send, initialRemote }: Props) {
             <Download aria-hidden="true" size={21} />
             <h2 id="ps-settings-data">Данные</h2>
           </header>
-          <p>Копия содержит шаблоны, имена и выплаты завершённых игр. Текущая игра хранится только на компьютере.</p>
+          <p>Копия содержит сохранённые игры, имена и выплаты из истории. Активная игра хранится только на компьютере.</p>
           <div className="ps-settings-actions">
             <button type="button" disabled={busySettings} onClick={() => void run('backup.export')}>
               <Download size={17} />
@@ -338,7 +338,7 @@ export function SettingsPage({ state, send, initialRemote }: Props) {
               <X size={20} />
             </button>
           </header>
-          <p>Конфигурации и история из файла «{backup.name}» будут добавлены к сохранённым данным.</p>
+          <p>Игры и история из файла «{backup.name}» будут добавлены к сохранённым данным.</p>
           {importFailed && (
             <p className="ps-settings-warning" role="alert">
               Импорт не выполнен. Проверьте формат файла и возможные конфликты с сохранёнными играми.

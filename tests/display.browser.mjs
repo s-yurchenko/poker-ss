@@ -133,7 +133,7 @@ test('Геометрия ТВ и управление пультом с шест
 
   const host = await desktop.newPage()
   await host.goto(app.url)
-  await button(host, `Быстрый старт · ${templateName}`).click()
+  await button(host, `Запустить · ${templateName}`).click()
   for (const name of names) {
     await host.getByPlaceholder('Имя участника').fill(name)
     await button(host, 'Добавить').click()
@@ -260,7 +260,8 @@ test('Геометрия ТВ и управление пультом с шест
       .waitFor()
     assert.equal(lookups, 1)
     await bank.getByText(/^3\s*600\s*₽$/).waitFor()
-    await button(host, 'Игра').click()
+    await button(host, 'Игры').click()
+    await button(host, 'Продолжить').click()
     await button(host, 'Пауза').waitFor()
     await host
       .locator('.ps-bank')

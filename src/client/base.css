@@ -447,6 +447,7 @@ main.shell {
   color: #afb1b6;
   letter-spacing: -0.015em;
   font-size: 0.98rem;
+  overflow-wrap: anywhere;
 }
 .hero-actions {
   margin-top: 27px;
@@ -459,12 +460,10 @@ main.shell {
   padding: 10px 20px;
   font-size: 0.95rem;
 }
-.hero-actions button:not(.primary) {
-  background: #ffffff06;
-  border-color: #414649;
-}
-.hero-actions button:not(.primary):hover {
-  background: #ffffff10;
+.game-time {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--lime);
 }
 .hero-art,
 .hero-art::before {
@@ -497,36 +496,32 @@ main.shell {
   width: 100%;
   filter: drop-shadow(0 10px 16px #0004);
 }
-.library-section {
+.library-section:not(:first-child) {
   margin-top: 26px;
 }
 .section-title {
-  min-height: 40px;
-  margin-bottom: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
 }
-.section-title h2 {
-  font-size: 1.32rem;
+.library-section > p {
+  margin-bottom: 18px;
 }
-.section-title button {
-  font-size: 0.86rem;
-}
-.template-grid {
+.game-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 325px), 1fr));
   gap: 18px;
 }
-.template {
-  padding: 21px 23px 15px;
-  position: relative;
-  transition:
-    border-color 0.18s,
-    background 0.18s;
+.game-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.18s;
 }
-.template:hover {
-  background: #1e2124;
+.game-card:hover {
   border-color: #4b5149;
 }
-.template-icon {
+.game-icon {
   width: 40px;
   height: 40px;
   display: grid;
@@ -535,20 +530,34 @@ main.shell {
   color: var(--lime);
   border-radius: 12px;
 }
-.template-label {
-  font-size: 0.79rem;
-  color: #b8bbc0;
-  background: #272a2e;
-  border-radius: 18px;
-  padding: 5px 11px;
-  font-weight: 530;
+.game-card h3 {
+  font-size: 1.32rem;
+  margin: 2px 0 4px;
 }
-.template h3 {
-  margin: 15px 0 10px;
-  font-size: 1.27rem;
+.game-card.featured {
+  grid-column: 1 / -1;
+  align-items: stretch;
+  padding: 26px 4%;
+}
+.featured h3 {
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+}
+.featured .game-actions {
+  max-width: 350px;
+  border: 0;
+  padding-top: 8px;
+}
+.featured .hero-art {
+  right: 7%;
+  height: 84%;
+  bottom: 8%;
+  width: 35%;
+}
+.featured :is(h3, .terms) {
+  max-width: 58%;
 }
 .terms {
-  gap: 18px;
+  gap: 6px 18px;
   color: #c2c4c9;
   font-size: 0.87rem;
   flex-wrap: wrap;
@@ -557,49 +566,69 @@ main.shell {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  overflow-wrap: anywhere;
 }
 .terms svg {
   color: #969ba4;
 }
-.template-footer {
-  font-size: 0.84rem;
-  margin-top: 17px;
+.game-actions {
+  min-height: 65px;
+  margin-top: auto;
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-  min-height: 48px;
-}
-.tools {
-  gap: 6px;
-}
-.tools .icon {
-  min-width: 35px;
-  min-height: 35px;
-  border-radius: 50%;
-  border: 0;
+  padding-top: 18px;
   color: var(--lime);
-  background: #2a3227;
 }
-.tools button.choose::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 20px;
+.game-actions button {
+  flex: 1;
+  font-size: 0.86rem;
+  padding: 8px 6px;
 }
-.tools button.choose:active {
-  transform: none;
+.game-actions button:not(.primary) {
+  color: var(--ink);
 }
-.template:hover .choose {
-  color: #1a240e;
-  background: var(--lime);
+.game-actions .primary:disabled {
+  background: #373a40;
+  color: var(--ink);
 }
-.tools .danger {
+.game-menu {
   position: relative;
-  z-index: 1;
-  color: #ff9797;
-  background: transparent;
 }
-.tools .danger:hover {
-  background: #3a2729;
+.game-menu summary {
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  color: var(--muted);
+  list-style: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.game-menu summary::-webkit-details-marker {
+  display: none;
+}
+.game-menu[open] summary,
+.game-menu summary:hover {
+  background: #303236;
+  color: var(--ink);
+}
+.game-menu .panel {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  background: #232529;
+  border-radius: 14px;
+  padding: 5px;
+  box-shadow: 0 10px 32px #0006;
+  z-index: 2;
+}
+.game-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  background: transparent;
+  border: 0;
+}
+.game-menu button:hover {
+  background: #ffffff0c;
 }
 .no-records {
   font-size: 0.92rem;
@@ -681,15 +710,6 @@ main.shell {
     padding: 0;
     min-width: 40px;
   }
-  .template-grid {
-    gap: 12px;
-  }
-  .template {
-    padding: 16px;
-  }
-  .terms {
-    gap: 8px;
-  }
   .hero-content {
     max-width: 65%;
   }
@@ -709,9 +729,6 @@ main.shell {
     flex: 0 0 100%;
     gap: 24px;
     height: 48px;
-  }
-  .template-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .hero-content {
     max-width: 72%;
@@ -738,13 +755,8 @@ main.shell {
   main.shell {
     padding-top: 18px;
   }
-  .mast nav {
-    justify-content: space-between;
-    gap: 4px;
-  }
   .mast nav button {
-    font-size: clamp(0.72rem, 3.5vw, 0.9rem);
-    gap: 3px;
+    flex: 1;
   }
   .mast-actions button {
     min-width: 44px;
@@ -802,64 +814,39 @@ main.shell {
   .hero-actions svg {
     width: 16px;
   }
-  .library-section {
-    margin-top: 16px;
+  .game-grid {
+    gap: 12px;
   }
-  .template-grid {
-    grid-template-columns: 1fr;
+  .game-card {
+    padding: 16px;
   }
-  .section-title h2 {
-    font-size: 1.12rem;
+  .game-card.featured {
+    padding: 18px;
+  }
+  .featured .hero-art {
+    top: 58px;
+    right: 1%;
+    height: 96px;
+    width: 36%;
+  }
+  .featured .terms {
+    max-width: 100%;
+  }
+  .featured h3 {
+    min-height: 90px;
+    display: flex;
+    align-items: center;
+  }
+  .game-actions button {
+    font-size: 0.8rem;
+    gap: 5px;
   }
   .section-title button {
-    font-size: 0.755rem;
+    font-size: 0.8rem;
+    padding: 8px 11px;
   }
-  .template {
-    padding: 17px;
-    display: grid;
-    grid-template-columns: 40px 1fr auto;
-    gap: 5px 12px;
-  }
-  .template > .between:first-child {
-    display: contents;
-  }
-  .template-icon {
-    grid-row: 1/3;
-    align-self: start;
-  }
-  .template-label {
-    grid-column: 2;
-    grid-row: 2;
-    padding: 0;
-    background: transparent;
-  }
-  .template h3 {
-    grid-area: 1/2;
-    font-size: 1.12rem;
-    margin: 0;
-  }
-  .terms {
-    grid-area: 3/2;
-    gap: 6px 12px;
-    font-size: 0.79rem;
-  }
-  .template-footer {
-    display: contents;
-    font-size: 0.78rem;
-  }
-  .template .icon {
-    min-width: 40px;
-    min-height: 40px;
-  }
-  .template-footer > .muted {
-    grid-area: 4/2;
-  }
-  .template-footer > .tools {
-    grid-area: 1/3/3/4;
-  }
-  .template .tools:has(.danger) {
-    flex-direction: column-reverse;
-    grid-row: 1/5;
+  .section-title h1, .section-title h2 {
+    font-size: 1.3rem;
   }
   .filters {
     gap: 10px;

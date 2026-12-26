@@ -239,7 +239,7 @@ function AwardDialog({
           </div>
         )}
         {type ? (
-          <p>{rub(type.amount)} за штуку · За весь вечер</p>
+          <p>{rub(type.amount)} за штуку · За всю игру</p>
         ) : removing && award ? (
           <p>{award.name} · {rub(award.amount)}</p>
         ) : (

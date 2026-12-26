@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { apply, bank, createGame, place, remaining, settlement, tick } from '../domain/game.ts'
+import { isDeepStrictEqual } from 'node:util'
 import type { Board, Game, Command, Rules, Player } from '../shared/types.ts'
 import type { Store } from './storage/store.ts'
 
@@ -96,7 +97,23 @@ export class Table {
     this.restored = !!this.game && this.game.phase !== 'draft'
   }
   execute(cmd: Command, now: number) {
-    const response = this.db.execute(cmd, (current) => change(current, cmd, now))
+    const response = this.db.execute(cmd, (current) => {
+      const next = change(current, cmd, now)
+      const { game } = next
+      // Link only the running copy. Completed games are independent, including in old backups.
+      if (cmd.type === 'game.create' && cmd.payload.sourceId !== undefined) {
+        const source = this.db.templates().find((t) => t.id === cmd.payload.sourceId)
+        if (!source || !isDeepStrictEqual(source.rules, game.rules))
+          throw Error('Правила игры изменились. Откройте «Игры» и запустите её заново.')
+        game.sourceId = source.id
+      }
+      if ((cmd.type === 'draft.edit' || cmd.type === 'rules.edit') && cmd.payload.saveForFuture === true) {
+        game.sourceId ??= randomUUID()
+        this.db.saveTemplate({ id: game.sourceId, rules: game.rules })
+      }
+      if (game.phase === 'completed') delete game.sourceId
+      return next
+    })
     if (this.game?.id !== response.gameId || response.revision > this.game.revision) {
       this.game = this.db.active()
       this.restored = false

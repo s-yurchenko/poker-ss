@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'motion/react'
 import { CheckCircle2, CircleAlert, Monitor, Settings, Smartphone, Trash2, WifiOff, X } from 'lucide-react'
-import type { Game, Rules, Send } from '../shared/types.ts'
+import type { Game, Rules, Send, Template } from '../shared/types.ts'
 import { role, useRoom } from './useRoom.ts'
 import { uid } from './utils.ts'
 import { Archive, Library } from './Library.tsx'
@@ -16,20 +16,11 @@ import { SettingsPage } from './Settings.tsx'
 import { Results } from './Results.tsx'
 
 type Room = ReturnType<typeof useRoom>
-type Page =
-  | 'home'
-  | 'game'
-  | 'templates'
-  | 'history'
-  | 'settings'
-  | 'remoteSettings'
-  | 'detail'
-  | 'choose'
-  | 'editor'
+type Page = 'home' | 'game' | 'history' | 'settings' | 'remoteSettings' | 'detail' | 'choose' | 'editor'
 type Editing = {
-  mode: 'template' | 'create' | 'current'
+  mode: 'new' | 'saved' | 'current'
   rules: Rules
-  id?: string
+  id: string
   back: Page
   revision?: number
 }
@@ -132,18 +123,8 @@ function Host({ state, connected, send, toast, getState }: Room) {
   }, [])
   const detail = history.find((g) => g.id === detailId)
   const phase = page === 'game' ? game?.phase : undefined
-  const section =
-    page === 'detail'
-      ? 'history'
-      : page === 'remoteSettings'
-        ? 'settings'
-        : page === 'choose'
-          ? 'game'
-          : page === 'editor'
-            ? editing?.mode === 'template'
-              ? 'templates'
-              : 'game'
-            : page
+  const section = page === 'detail' || page === 'history' ? 'history'
+    : page === 'remoteSettings' || page === 'settings' ? 'settings' : 'home'
   const showTV = (focus = true) => {
     if (!tv.current || tv.current.closed)
       tv.current = window.open('/tv', 'pokerSSBoard', 'popup,width=1280,height=720')
@@ -152,23 +133,29 @@ function Host({ state, connected, send, toast, getState }: Room) {
   }
   const go = async (next: Page) => {
     if (flushBonus.current && next !== page && getState().game && !(await flushBonus.current())) return
-    setPage(next === 'game' && !getState().game ? 'choose' : next)
+    setPage(next === 'game' && !getState().game ? 'home' : next)
   }
   const open = (g: Game) => {
     setDetailId(g.id)
     go('detail')
   }
-  const start = async (rules: Rules, players: Game['players'] = []) => {
+  const start = async (rules: Rules, sourceId?: string, players: Game['players'] = []) => {
     if (getState().game) {
-      toast('Сначала завершите текущую игру или удалите её черновик', true)
+      toast('Сначала завершите активную игру или отмените подготовку', true)
       return false
     }
-    const ok = await send('game.create', { rules, players: players.map(({ name }) => ({ id: uid(), name })) })
+    const ok = await send('game.create', { sourceId, rules, players: players.map(({ name }) => ({ id: uid(), name })) })
     if (ok) setPage('game')
     return ok
   }
+  const saveGame = async (rules: Rules, id: string, launch: boolean) => {
+    if (!(await send('template.save', { id, rules }))) return false
+    setPage('home')
+    if (launch) await start(rules, id)
+    return true
+  }
   const edit = (rules: Rules, id?: string) => {
-    setEditing({ mode: page === 'choose' ? 'create' : 'template', rules, id, back: page })
+    setEditing({ mode: id ? 'saved' : 'new', rules, id: id ?? uid(), back: page })
     go('editor')
   }
   const editGame = () => {
@@ -177,36 +164,40 @@ function Host({ state, connected, send, toast, getState }: Room) {
     setEditing({ mode: 'current', rules: g.rules, id: g.id, revision: g.revision, back: 'game' })
     go('editor')
   }
-  const save = async (rules: Rules) => {
+  const save = async (rules: Rules, action: 'save' | 'start' | 'future') => {
     if (!editing) return false
-    if (editing.mode === 'create') return start(rules)
-    if (editing.mode === 'template') {
-      if (!(await send('template.save', { id: editing.id ?? uid(), rules }))) return false
-      go('templates')
-      return true
-    }
+    if (editing.mode !== 'current') return saveGame(rules, editing.id, action === 'start')
     const current = getState().game
     if (!current || current.id !== editing.id || current.phase !== game?.phase)
       throw Error('Игра изменилась. Откройте настройки заново.')
     if (current.revision !== editing.revision && JSON.stringify(current.rules) !== JSON.stringify(editing.rules))
-      throw Error('Конфигурация изменилась на другом экране. Сверьте правила перед сохранением.')
+      throw Error('Правила изменились на другом экране. Сверьте их перед сохранением.')
+    const payload = { rules, saveForFuture: action === 'future' }
     const ok =
       current.phase === 'draft'
-        ? await send('draft.edit', { rules, players: current.players, bonus: current.bonus })
-        : await send('rules.edit', { rules })
-    if (ok) go('game')
+        ? await send('draft.edit', { ...payload, players: current.players, bonus: current.bonus })
+        : await send('rules.edit', payload)
+    if (ok) {
+      if (payload.saveForFuture) toast('Правила сохранены и для следующих запусков')
+      go('game')
+    }
     return ok
   }
-  const remove = (id: string, name: string, kind: 'template' | 'draft' | 'history') => {
-    const item = { template: 'шаблон', draft: 'черновик игры', history: 'игру из истории' }[kind]
+  const remove = (kind: 'saved' | 'draft' | 'history', { id, rules }: Template) => {
+    const title = { saved: 'Удалить игру?', draft: 'Отменить подготовку?', history: 'Удалить из истории?' }[kind]
+    const body = {
+      saved: `«${rules.name}» исчезнет из «Моих игр». Сыгранные партии останутся в истории.`,
+      draft: `Состав и разовые изменения правил «${rules.name}» будут удалены. Настройки в «Моих играх» сохранятся.`,
+      history: `Результаты игры «${rules.name}» и состав участников будут удалены. «Мои игры» останутся без изменений.`,
+    }[kind]
     setQuestion({
-      title: 'Удалить ' + item + '?',
-      body: 'Это действие нельзя отменить. Удалить «' + name + '»?',
-      yes: 'Удалить',
+      title, body,
+      no: kind === 'draft' ? 'Назад' : 'Отмена',
+      yes: kind === 'draft' ? 'Отменить подготовку' : 'Удалить',
       danger: true,
       accept: async () => {
-        if (await send(kind === 'template' ? 'template.delete' : 'game.delete', { id }))
-          go(kind === 'template' ? 'templates' : kind === 'history' ? 'history' : 'home')
+        if (await send(kind === 'saved' ? 'template.delete' : 'game.delete', { id }))
+          go(kind === 'history' ? 'history' : 'home')
       },
     })
   }
@@ -258,7 +249,8 @@ function Host({ state, connected, send, toast, getState }: Room) {
           live={editing.mode === 'current' && game?.phase !== 'draft' ? (game ?? undefined) : undefined}
           onCancel={() => go(editing.back)}
           onSave={save}
-          label={editing.mode === 'create' ? 'К участникам' : 'Сохранить'}
+          mode={editing.mode}
+          canStart={!game && editing.mode !== 'current'}
         />
       )
     if (page === 'game' && game) {
@@ -269,7 +261,7 @@ function Host({ state, connected, send, toast, getState }: Room) {
             send={send}
             registerBonusFlush={registerBonusFlush}
             onEdit={editGame}
-            onDiscard={() => remove(game.id, game.title, 'draft')}
+            onDiscard={() => remove('draft', game)}
           />
         )
       if (game.phase === 'playing')
@@ -305,9 +297,9 @@ function Host({ state, connected, send, toast, getState }: Room) {
             showing={state.shownId === detail.id}
             readOnly
             onBack={() => go('history')}
-            onRepeat={() => start(detail.rules, detail.players)}
+            onRepeat={() => start(detail.rules, undefined, detail.players)}
           />
-          <button className="danger" onClick={() => remove(detail.id, detail.title, 'history')}>
+          <button className="danger" onClick={() => remove('history', detail)}>
             <Trash2 size={17} />
             Удалить из истории
           </button>
@@ -318,18 +310,16 @@ function Host({ state, connected, send, toast, getState }: Room) {
       return <SettingsPage state={state} send={send} initialRemote={page === 'remoteSettings'} />
     return (
       <Library
-        page={page === 'templates' || page === 'home' ? page : 'choose'}
+        choosing={page === 'choose'}
         game={game}
+        connected={connected}
         templates={templates}
-        history={history}
         restored={state.restored}
         proceed={() => go('game')}
-        browse={() => go('templates')}
-        archive={() => go('history')}
-        open={open}
-        begin={start}
+        choose={(open) => go(open ? 'choose' : 'home')}
+        begin={(rules, id) => id ? start(rules, id) : saveGame(rules, uid(), true)}
         edit={edit}
-        remove={({ rules, id }) => remove(id, rules.name, 'template')}
+        remove={(template) => remove('saved', template)}
       />
     )
   }
@@ -338,21 +328,19 @@ function Host({ state, connected, send, toast, getState }: Room) {
     <>
       <header className="mast">
         <div className="shell">
-          <button className="brand" onClick={() => go('home')} aria-label="Poker SS · Главная">
+          <button className="brand" onClick={() => go('home')} aria-label="Poker SS · Игры">
             <Logo />
           </button>
           <nav aria-label="Разделы">
             {(
               [
-                ['home', 'Главная'],
-                ['game', 'Игра'],
-                ['templates', 'Конфигурации'],
+                ['home', 'Игры'],
                 ['history', 'История'],
               ] as const
             ).map(([id, name]) => (
               <button key={id} onClick={() => go(id)} aria-current={section === id ? 'page' : undefined}>
                 {name}
-                {id === 'game' && game && <span className="live-dot" />}
+                {id === 'home' && game && <span className="live-dot" />}
               </button>
             ))}
           </nav>

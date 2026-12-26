@@ -49,7 +49,7 @@ test('сигнал слышен только у ведущего и не пов�
   await tv.goto(app.url + '/tv')
   await host.goto(app.url)
   const click = name => host.getByRole('button', { name, exact: true }).click()
-  await click('Быстрый старт · Проверка таймера')
+  await click('Запустить · Проверка таймера')
   for (const name of ['Иван', 'Пётр']) {
     await host.getByPlaceholder('Имя участника').fill(name)
     await click('Добавить')

@@ -73,7 +73,7 @@ export async function pokerServer(options: Options) {
           i === g.rounds.length - 1 ? stage : { ...stage, levels: [] },
         )
         const rules = { ...g.rules, stages, shares: [], awardTypes: undefined }
-        base.game = { ...g, rules, awards: [], prizes: {} }
+        base.game = { ...g, sourceId: undefined, rules, awards: [], prizes: {} }
       }
       send(s, base)
     } else {
@@ -219,10 +219,12 @@ export async function pokerServer(options: Options) {
         db.setSettings(payload as Settings)
         break
       case 'template.save':
+        requireThat(!table.game?.sourceId || table.game.sourceId !== payload.id, 'Измените правила в активной игре')
         db.saveTemplate(payload as Template)
         break
       case 'template.delete':
-        requireThat(id(payload.id), 'Нет такого шаблона')
+        requireThat(id(payload.id), 'Нет такой игры')
+        requireThat(table.game?.sourceId !== payload.id, 'Сначала завершите игру или отмените подготовку')
         db.deleteTemplate(payload.id)
         break
       case 'game.delete':

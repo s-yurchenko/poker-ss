@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import {
   ArrowRight,
+  ArrowLeft,
   CalendarDays,
   ChevronRight,
   Clock3,
   Coins,
   Copy,
+  Ellipsis,
   History,
   Layers,
   Pencil,
+  Play,
   Plus,
   Search,
   Trash2,
@@ -19,6 +22,7 @@ import {
 import type { Game, Rules, Stage, Template } from '../shared/types.ts'
 import { bank, settlement } from '../domain/game.ts'
 import { uid, date, rub, fmt } from './utils.ts'
+import { clockText, useClock } from './TV.tsx'
 import { BankArt } from './BankArt.tsx'
 
 function stage(title: string, min: number, rebuys = false, second = false): Stage {
@@ -54,6 +58,7 @@ const presets = [
   rules('Классика', [50, 30, 20], stage('Турнир', 15)),
   rules('Турбо', [100], stage('Турбо', 5, true)),
 ]
+
 const phaseText = {
   draft: 'Подготовка',
   playing: 'Игра идёт',
@@ -61,215 +66,178 @@ const phaseText = {
   settlement: 'Расчёт выплат',
   completed: 'Итоги',
 }
+
+const plural = new Intl.PluralRules('ru')
+function count(n: number, noun = 'этап') {
+  const form = plural.select(n)
+  return n + ' ' + noun + (form === 'one' ? '' : form === 'few' ? 'а' : 'ов')
+}
+
 type LibraryProps = {
-  page: 'home' | 'templates' | 'choose'
+  choosing: boolean
   templates: Template[]
-  history: Game[]
   game: Game | null
+  connected: boolean
   restored?: boolean
   proceed: () => void
-  browse: () => void
-  archive: () => void
-  open: (game: Game) => void
-  begin: (rules: Rules) => void
+  choose: (open: boolean) => void
+  begin: (rules: Rules, id?: string) => Promise<boolean>
   edit: (rules: Rules, id?: string) => void
   remove: (item: Template) => void
 }
-function count(n: number) {
+
+function ActiveGame({ game, connected, restored, proceed }: Pick<LibraryProps, 'connected' | 'restored' | 'proceed'> & { game: Game }) {
+  const { clock, rules, rounds, phase } = game
+  const left = useClock(clock, connected)
+  const stage = phase === 'settlement' ? undefined : rules.stages[phase === 'playing' ? rounds.length - 1 : rounds.length]
+  const level = clock && stage?.levels[clock.index]
+  const number = clock && stage?.levels.slice(0, clock.index + 1).filter((l) => !l.rest).length
   return (
-    n +
-    ' ' +
-    (n % 100 >= 11 && n % 100 <= 14
-      ? 'этапов'
-      : n % 10 === 1
-        ? 'этап'
-        : n % 10 >= 2 && n % 10 <= 4
-          ? 'этапа'
-          : 'этапов')
+    <section className="hero panel" aria-label="Активная игра">
+      <div className="hero-content">
+        <div className="hero-meta">
+          <span className="live-dot" />
+          {restored && 'Игра восстановлена · '}
+          {phase === 'playing' && !clock?.running ? 'На паузе' : phaseText[phase]}
+          {level && <strong className="game-time">{clockText(left)}</strong>}
+        </div>
+        <h1>{game.title}</h1>
+        <p>
+          {stage && stage.title + ' · '}
+          {level && (level.rest ? 'Перерыв · ' : 'Уровень ' + number + ' · ')}
+          Игроков {game.players.length} · Банк {rub(bank(game))}
+        </p>
+        <div className="row hero-actions">
+          <button className="primary" onClick={proceed}>Продолжить <ArrowRight size={18} /></button>
+        </div>
+      </div>
+      <div className="hero-art"><BankArt /></div>
+    </section>
   )
 }
 
-export function Library({
-  page,
-  templates,
-  history,
-  game,
-  restored,
-  proceed,
-  browse,
-  archive,
-  open,
-  begin,
-  edit,
-  remove,
-}: LibraryProps) {
-  const home = page === 'home',
-    manage = page === 'templates'
-  const own = templates.map((t) => ({ ...t, custom: true }))
-  const stock = presets.map((rules, i) => ({ rules, id: 'preset-' + i, custom: false }))
-  const items = home ? [...own, ...stock].slice(0, 3) : [...own, ...stock]
+export function Library({ choosing, templates, game, connected, restored, proceed, choose, begin, edit, remove }: LibraryProps) {
+  const [starting, setStarting] = useState(false)
+  const ready = choosing || !templates.length
+  const items: { id?: string; rules: Rules }[] = ready ? presets.map((rules) => ({ rules })) : templates
+  const empty = !game && !templates.length
+  const featured = !game && items.length === 1
+  const create = () => ready ? edit(newRules()) : choose(true)
+  const launch = async (rules: Rules, id?: string) => {
+    if (starting || game) return
+    setStarting(true)
+    try {
+      await begin(rules, id)
+    } finally {
+      setStarting(false)
+    }
+  }
+
   return (
     <div className="library">
-      {home ? (
+      {game && !choosing && (
+        <ActiveGame game={game} connected={connected} restored={restored} proceed={proceed} />
+      )}
+      {empty && (
         <section className="hero panel">
           <div className="hero-content">
             <div className="hero-meta">
-              {game ? (
-                <>
-                  <span className="live-dot" />
-                  {game.phase === 'playing' && !game.clock?.running ? 'На паузе' : phaseText[game.phase]}
-                </>
-              ) : (
-                <>
-                  <CalendarDays size={17} />
-                  {new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}
-                </>
-              )}
+              <CalendarDays size={17} />
+              {new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}
             </div>
-            <h1>{game?.title ?? 'Покерный вечер'}</h1>
-            <p>
-              {game ? (
-                <>
-                  {restored ? 'Игра восстановлена · ' : ''}Игроков {game.players.length} · Банк {rub(bank(game))}
-                </>
-              ) : (
-                'Выберите готовую конфигурацию или задайте свои правила.'
-              )}
-            </p>
+            <h1>Мои игры</h1>
+            <p>Создайте игру или выберите готовую. Правила сохранятся автоматически.</p>
             <div className="row hero-actions">
-              <button className="primary" onClick={proceed}>
-                {game ? (
-                  <>
-                    <ArrowRight size={19} />
-                    Продолжить
-                  </>
-                ) : (
-                  <>
-                    <Plus size={20} />
-                    Новая игра
-                  </>
-                )}
-              </button>
-              <button onClick={game ? archive : () => edit(newRules())}>
-                {game ? (
-                  <>
-                    <History size={17} />
-                    История
-                  </>
-                ) : (
-                  <>
-                    <Layers size={17} />
-                    Создать шаблон
-                  </>
-                )}
-              </button>
+              <button className="primary" onClick={create}><Plus size={20} /> Создать игру</button>
             </div>
           </div>
-          <div className="hero-art">
-            <BankArt />
-          </div>
+          <div className="hero-art"><BankArt /></div>
         </section>
-      ) : (
-        <div className="page-title row between">
-          <h1>{manage ? 'Конфигурации' : 'Новая игра'}</h1>
-          <button className="primary" onClick={() => edit(newRules())}>
-            <Plus size={18} />
-            {manage ? 'Создать шаблон' : 'С нуля'}
-          </button>
+      )}
+      {choosing && <button className="plain" onClick={() => choose(false)}><ArrowLeft size={17} /> Мои игры</button>}
+      <section className="library-section">
+        <div className="row between section-title">
+          {empty || (game && !choosing) ? <h2>{ready ? 'Готовые игры' : 'Мои игры'}</h2> :
+            <h1>{choosing ? 'Создать игру' : 'Мои игры'}</h1>}
+          {!empty && (
+            <button className="primary" onClick={create}>
+              <Plus size={18} /> {ready ? 'С нуля' : 'Создать игру'}
+            </button>
+          )}
         </div>
-      )}
-      {(!home || !game) && (
-        <section className="library-section">
-          <div className="row between section-title">
-            <h2>{home ? 'Быстрый старт' : manage ? 'Шаблоны' : 'Выберите шаблон'}</h2>
-            {home && (
-              <button className="plain" onClick={browse}>
-                Все конфигурации <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-          <div className="template-grid">
-            {items.map(({ rules: r, id, custom }) => {
-              const s = r.stages[0],
-                Icon = custom ? Layers : r.stages.length > 1 ? Trophy : s.rebuys ? Zap : Coins
-              const title =
-                manage && !custom
-                  ? 'Скопировать в мои шаблоны'
-                  : manage
-                    ? 'Изменить шаблон'
-                    : home
-                      ? 'Быстрый старт'
-                      : 'Настроить игру'
-              const choose = () => (home ? begin(r) : edit(r, manage && custom ? id : undefined))
-              return (
-                <article className="panel template" key={id}>
-                  <div className="row between">
-                    <span className="template-icon">
-                      <Icon size={21} />
-                    </span>
-                    <span className="template-label">
-                      {manage ? (custom ? 'Мой шаблон' : 'Встроенный') : count(r.stages.length)}
-                    </span>
-                  </div>
-                  <h3>{r.name}</h3>
-                  <div className="row terms">
-                    <span>
-                      <Clock3 size={15} />
-                      {s.levels[0].min} мин
-                    </span>
-                    <span>
-                      <Coins size={15} />
-                      Бай {rub(s.price)}
-                    </span>
-                  </div>
-                  <div className="row between template-footer">
-                    <span className="muted">
-                      {manage ? count(r.stages.length) + ' · ' : ''}
-                      {s.rebuys ? 'Ребай ' + rub(s.rebuy) : 'Без ребаев'}
-                    </span>
-                    <div className="row tools">
-                      {manage && custom && (
-                        <button
-                          className="icon danger"
-                          onClick={() => remove({ rules: r, id })}
-                          title="Удалить шаблон"
-                          aria-label={'Удалить шаблон ' + r.name}
-                        >
-                          <Trash2 size={16} />
+        {choosing && <p className="muted">Выберите готовые правила или создайте игру с нуля.</p>}
+        <div className="game-grid">
+          {items.map(({ rules: r, id }) => {
+            const s = r.stages[0]
+            const Icon = r.stages.length > 1 ? Trophy : s.rebuys ? Zap : id ? Layers : Coins
+            const active = !!id && game?.sourceId === id
+            const intervals = r.stages.reduce((n, stage) => n + stage.levels.length, 0)
+            return (
+              <article className={featured ? 'panel game-card hero featured' : 'panel game-card'} key={id ?? r.name}>
+                {featured && <div className="hero-art"><BankArt /></div>}
+                <div className="row between">
+                  <span className="game-icon"><Icon size={21} /></span>
+                  {id && (
+                    <details className="game-menu"
+                      onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.currentTarget.open = false
+                          e.currentTarget.querySelector('summary')?.focus()
+                        }
+                      }}
+                    >
+                      <summary aria-label={'Действия · ' + r.name}><Ellipsis size={20} /></summary>
+                      <div className="panel">
+                        <button onClick={() => edit({ ...r, name: r.name + ' (копия)' })}>
+                          <Copy size={16} /> Дублировать
                         </button>
-                      )}
-                      <button
-                        className="icon choose"
-                        onClick={choose}
-                        title={title}
-                        aria-label={title + ' · ' + r.name}
-                      >
-                        {manage ? custom ? <Pencil size={16} /> : <Copy size={16} /> : <ArrowRight size={19} />}
+                        {!active && (
+                          <button className="danger" onClick={(e) => {
+                            e.currentTarget.closest('details')!.open = false
+                            remove({ id, rules: r })
+                          }}><Trash2 size={16} /> Удалить</button>
+                        )}
+                      </div>
+                    </details>
+                  )}
+                </div>
+                <h3>{r.name}</h3>
+                <div className="row terms">
+                  <span><Layers size={15} /> {count(r.stages.length)}</span>
+                  <span><Clock3 size={15} /> {count(intervals, 'интервал')}</span>
+                </div>
+                <div className="row terms">
+                  <span><Coins size={15} /> Бай {rub(s.price)}</span>
+                  <span><Trophy size={15} /> {r.shares.join(' / ')} %</span>
+                </div>
+                <div className="row between game-actions">
+                  {active ? (
+                    <span className="row"><span className="live-dot" /> {phaseText[game.phase]}</span>
+                  ) : (
+                    <>
+                      <button aria-label={'Настроить · ' + r.name} onClick={() => edit(r, id)}>
+                        <Pencil size={15} /> Настроить
                       </button>
-                    </div>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-      )}
-      {home && (
-        <section className="library-section">
-          <div className="row between section-title">
-            <h2>Последние игры</h2>
-            {!!history.length && (
-              <button className="plain" onClick={archive}>
-                Вся история <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-          <HistoryList games={history.slice(0, 3)} open={open} />
-        </section>
-      )}
+                      {!choosing && <button className="primary" aria-label={'Запустить · ' + r.name}
+                        disabled={!!game || starting} onClick={() => launch(r, id)}
+                        title={game ? 'Сначала завершите активную игру или отмените подготовку' : undefined}>
+                        <Play size={15} fill="currentColor" /> Запустить
+                      </button>}
+                    </>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }
+
 function HistoryList({
   games,
   open,

@@ -19,9 +19,10 @@ import './editor.css'
 type Props = {
   initial: Rules
   live?: Game
-  onSave: (rules: Rules) => Promise<boolean>
+  onSave: (rules: Rules, action: 'save' | 'start' | 'future') => Promise<boolean>
   onCancel: () => void
-  label: string
+  mode: 'new' | 'saved' | 'current'
+  canStart: boolean
 }
 
 function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
@@ -63,8 +64,9 @@ function NumberField({
   )
 }
 
-export function Editor({ initial, live, onSave, onCancel, label }: Props) {
+export function Editor({ initial, live, onSave, onCancel, mode, canStart }: Props) {
   const [rules, setRules] = useState(initial)
+  const [saveForFuture, setSaveForFuture] = useState(false)
   const [shares, setShares] = useState(() => initial.shares.join(' / '))
   const [selected, setSelected] = useState(() => initial.stages[Math.max(0, (live?.rounds.length ?? 1) - 1)].id)
   const [error, setError] = useState('')
@@ -153,7 +155,9 @@ export function Editor({ initial, live, onSave, onCancel, label }: Props) {
     try {
       validateRules(draft)
       setSaving(true)
-      if (!(await onSave(draft))) setError('Изменения не сохранены. Проверьте состояние игры и повторите попытку.')
+      const start = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'start'
+      if (!(await onSave(draft, start ? 'start' : saveForFuture ? 'future' : 'save')))
+        setError('Изменения не сохранены. Проверьте состояние игры и повторите попытку.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Изменения не сохранены.')
     } finally {
@@ -165,16 +169,28 @@ export function Editor({ initial, live, onSave, onCancel, label }: Props) {
   return (
     <form className="rules-editor" onSubmit={submit} noValidate aria-busy={saving}>
       <div className="page-title row between editor-heading">
-        <h1>{live ? 'Структура игры' : 'Конфигурация'}</h1>
+        <h1>{mode === 'new' ? 'Новая игра' : mode === 'current' ? 'Правила текущей игры' : 'Настройки игры'}</h1>
         <div className="row editor-heading-actions">
           <button type="button" onClick={onCancel} disabled={saving}>
             <ArrowLeft size={17} /> Назад
           </button>
-          <button type="submit" className="primary" disabled={saving}>
-            <Check size={18} /> {saving ? 'Сохранение…' : label}
+          <button type="submit" className={canStart ? undefined : 'primary'} disabled={saving}>
+            <Check size={18} /> {saving ? 'Сохранение…' : 'Сохранить'}
           </button>
+          {canStart && (
+            <button type="submit" value="start" className="primary" disabled={saving}>
+              Сохранить и запустить <ChevronRight size={17} />
+            </button>
+          )}
         </div>
       </div>
+      {mode === 'current' && (
+        <label className="editor-toggle">
+          <input type="checkbox" checked={saveForFuture} disabled={saving}
+            onChange={(e) => setSaveForFuture(e.currentTarget.checked)} />
+          Сохранить правила и для следующих запусков
+        </label>
+      )}
       {error && (
         <p className="editor-error" role="alert">
           {error}

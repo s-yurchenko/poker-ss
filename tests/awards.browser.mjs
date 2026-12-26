@@ -26,7 +26,7 @@ test('денежные награды по количеству между эт�
   const less = 'Уменьшить количество · Иван'
   const prize = (name) => page.getByLabel(`Приз, ${name}, рубли`)
   await page.goto(app.url)
-  await click('Быстрый старт · Пятничный покер')
+  await click('Запустить · Пятничный покер')
   await click('Настроить игру')
   await click('Добавить вид награды')
   await page.getByPlaceholder('Баунти').fill('Баунти')
@@ -82,7 +82,7 @@ test('денежные награды по количеству между эт�
   await button(/Начислить «Комбинация»/).waitFor()
   assert.equal(await prize('Иван').inputValue(), '900')
   await click('Сохранить итоги')
-  await page.getByText('Завершённый вечер').waitFor()
+  await page.getByText('Завершённая игра').waitFor()
   await page.getByText(/3 × 100 ₽/).waitFor()
   assert.equal(await button(bounty).count(), 0)
   await click('Повторить игру')

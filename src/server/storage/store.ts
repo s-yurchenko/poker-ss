@@ -330,7 +330,7 @@ export class Store {
         const row = this.db.prepare('SELECT rules_json FROM templates WHERE id = ?').get(template.id)
         if (!row) this.saveTemplate(template)
         else if (row.rules_json !== json(template.rules)) {
-          throw new Error(`У шаблона «${template.rules.name}» совпал идентификатор`)
+          throw new Error(`У сохранённой игры «${template.rules.name}» совпал идентификатор`)
         }
       }
       for (const { game, initialRules } of backup.games) {

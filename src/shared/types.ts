@@ -44,6 +44,7 @@ export type Award = {
 export type Game = {
   schemaVersion: 1
   id: string
+  sourceId?: string
   title: string
   phase: Phase
   revision: number

@@ -5,7 +5,11 @@
 
 .rules-editor .editor-heading {
   gap: 16px;
+  flex-wrap: wrap;
   margin: 0;
+}
+.rules-editor .editor-heading-actions {
+  flex-wrap: wrap;
 }
 
 .rules-editor .editor-heading-actions,

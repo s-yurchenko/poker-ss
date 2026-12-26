@@ -249,7 +249,7 @@ function checkCompleted(game: z.infer<typeof gameSchema>): void {
 
 export function readTemplate(data: unknown): Template {
   const parsed = templateSchema.safeParse(data)
-  if (!parsed.success) throw new Error('Формат шаблона не поддерживается')
+  if (!parsed.success) throw new Error('Формат настроек игры не поддерживается')
   validateRules(parsed.data.rules)
   return parsed.data
 }

@@ -213,9 +213,9 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
         )}
         <div className="payout-panel-heading">
           <div>
-            <div className="payout-context">{readOnly ? 'Завершённый вечер' : game.title}</div>
+            <div className="payout-context">{readOnly ? 'Завершённая игра' : game.title}</div>
             <h1 className="page-title" id="payout-title">
-              {readOnly ? game.title : 'Итоги вечера'}
+              {readOnly ? game.title : 'Итоги игры'}
             </h1>
             {readOnly && game.startedAt !== null && game.endedAt !== null && (
               <p className="muted">
@@ -237,7 +237,7 @@ function EveningResults({ game, send, readOnly, showing, onBack, onRepeat }: Pro
             <Trophy size={26} />
           </div>
           <div>
-            <p>{winner ? 'Победитель вечера' : 'Итог вечера'}</p>
+            <p>{winner ? 'Победитель игры' : 'Итог игры'}</p>
             <h2>{winner?.name ?? 'Без победителя'}</h2>
           </div>
         </section>
